@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Admin — La Cazuela</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<!-- Firebase -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, onValue, set, update, get }
+    from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  // ══════════════════════════════════════════════
+  // 🔥 MISMA CONFIG QUE EN index.html
+  // ══════════════════════════════════════════════
+  const firebaseConfig = {
+    apiKey: "TU_API_KEY",
+    authDomain: "TU_PROYECTO.firebaseapp.com",
+    databaseURL: "https://TU_PROYECTO-default-rtdb.firebaseio.com",
+    projectId: "TU_PROYECTO",
+    storageBucket: "TU_PROYECTO.appspot.com",
+    messagingSenderId: "TU_SENDER_ID",
+    appId: "TU_APP_ID"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getDatabase(app);
+  window._db     = db;
+  window._ref    = ref;
+  window._onValue= onValue;
+  window._set    = set;
+  window._update = update;
+  window._get    = get;
+  window._firebaseReady = true;
+  document.dispatchEvent(new Event('firebaseReady'));
+</script>
+<style>
+:root{
+  --brand:#C8380A; --brand-dark:#8B2206; --brand-light:#FFF0EB;
+  --dark:#1A1208;  --mid:#5A4535;
+  --light:#F7F2EE; --white:#FFFDF9; --border:#E8DDD5;
+  --success:#1A6B3C; --success-bg:#E8F5EE;
+  --radius:12px; --shadow:0 2px 20px rgba(26,18,8,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#F0EBE3;font-family:'DM Sans',sans-serif;color:var(--dark);min-height:100vh}
+
+/* ── LOGIN ── */
+#login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(160deg,#8B2206 0%,#C8380A 100%)}
+.login-box{background:#fff;border-radius:20px;padding:36px 28px;width:100%;max-width:360px;
+  box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.login-logo{font-size:48px;text-align:center;margin-bottom:8px}
+.login-title{font-family:'Playfair Display',serif;font-size:22px;text-align:center;
+  margin-bottom:4px;color:var(--dark)}
+.login-sub{font-size:12px;color:var(--mid);text-align:center;margin-bottom:24px}
+.login-input{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;
+  font-family:'DM Sans',sans-serif;font-size:15px;color:var(--dark);outline:none;
+  margin-bottom:12px;transition:.2s}
+.login-input:focus{border-color:var(--brand)}
+.login-btn{width:100%;padding:14px;background:var(--brand);color:#fff;border:none;
+  border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:.15s}
+.login-btn:hover{background:var(--brand-dark)}
+.login-err{color:#E24B4A;font-size:12px;text-align:center;margin-top:8px;display:none}
+.login-err.show{display:block}
+
+/* ── APP ── */
+#app-screen{display:none}
+.topbar{background:var(--brand);padding:16px 20px;display:flex;justify-content:space-between;align-items:center;
+  box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.topbar-title{font-family:'Playfair Display',serif;font-size:18px;color:#fff}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.topbar-badge{font-size:11px;color:rgba(255,255,255,.8)}
+.btn-logout{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);
+  color:#fff;padding:6px 14px;border-radius:20px;font-size:12px;cursor:pointer;
+  font-family:'DM Sans',sans-serif;transition:.15s}
+.btn-logout:hover{background:rgba(255,255,255,.25)}
+
+.container{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+
+/* ── SWITCH ── */
+.switch{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#ccc;border-radius:26px;cursor:pointer;transition:.3s}
+.slider:before{content:"";position:absolute;height:20px;width:20px;left:3px;bottom:3px;
+  background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+input:checked + .slider{background:#1A6B3C}
+input:checked + .slider:before{transform:translateX(20px)}
+
+/* ── RESTAURANTE STATUS ── */
+.status-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;margin-bottom:18px;box-shadow:var(--shadow)}
+.status-row{display:flex;justify-content:space-between;align-items:center}
+.status-label{font-size:15px;font-weight:700;color:var(--dark)}
+.status-sub{font-size:12px;color:var(--mid);margin-top:3px}
+.status-dot{width:10px;height:10px;border-radius:50%;background:#ccc;margin-right:8px;display:inline-block}
+.status-dot.open{background:#1A6B3C}
+.status-dot.closed{background:#E24B4A}
+
+/* ── SECTION ── */
+.section-hdr{font-family:'Playfair Display',serif;font-size:16px;color:var(--dark);
+  margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+.section-hdr::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── ITEM CARD ── */
+.item-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px 16px;margin-bottom:8px;box-shadow:var(--shadow);transition:.2s}
+.item-card.off{opacity:.55}
+.item-row{display:flex;align-items:center;gap:12px}
+.item-thumb{width:52px;height:52px;border-radius:8px;overflow:hidden;flex-shrink:0;
+  background:var(--brand-light);display:flex;align-items:center;justify-content:center;font-size:24px}
+.item-thumb img{width:100%;height:100%;object-fit:cover}
+.item-text{flex:1;min-width:0}
+.item-name{font-weight:700;font-size:14px;margin-bottom:2px}
+.item-price{font-size:13px;color:var(--brand);font-weight:600}
+.item-controls{display:flex;align-items:center;gap:10px}
+.stock-input{width:64px;padding:5px 8px;border:1.5px solid var(--border);border-radius:8px;
+  font-family:'DM Sans',sans-serif;font-size:13px;color:var(--dark);text-align:center;outline:none;transition:.2s}
+.stock-input:focus{border-color:var(--brand)}
+.stock-lbl{font-size:10px;color:var(--mid);text-align:center;margin-top:2px}
+.stock-group{text-align:center}
+.img-url-row{margin-top:10px;display:none}
+.img-url-row.show{display:flex;gap:8px;align-items:center}
+.img-url-input{flex:1;padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;
+  font-family:'DM Sans',sans-serif;font-size:12px;color:var(--dark);outline:none;transition:.2s}
+.img-url-input:focus{border-color:var(--brand)}
+.btn-sm{padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;
+  border:none;font-family:'DM Sans',sans-serif;transition:.15s}
+.btn-apply{background:var(--brand);color:#fff}
+.btn-apply:hover{background:var(--brand-dark)}
+.btn-img-toggle{background:var(--light);color:var(--mid);border:1px solid var(--border)}
+.btn-img-toggle:hover{border-color:var(--brand);color:var(--brand)}
+.save-indicator{font-size:10px;color:var(--success);font-weight:600;display:none}
+.save-indicator.show{display:inline}
+
+/* ── CONFIG ── */
+.config-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.config-title{font-family:'Playfair Display',serif;font-size:15px;margin-bottom:14px;color:var(--dark)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-group{margin-bottom:10px}
+.form-lbl{font-size:10px;font-weight:700;color:var(--mid);text-transform:uppercase;
+  letter-spacing:.07em;display:block;margin-bottom:4px}
+.form-input{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:9px;
+  font-family:'DM Sans',sans-serif;font-size:13px;color:var(--dark);outline:none;transition:.2s}
+.form-input:focus{border-color:var(--brand)}
+.btn-save-config{padding:12px 24px;background:var(--brand);color:#fff;border:none;
+  border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;
+  transition:.15s;margin-top:4px}
+.btn-save-config:hover{background:var(--brand-dark)}
+
+/* ── PEDIDOS ── */
+.pedido-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
+.pedido-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.pedido-num{font-weight:700;font-size:15px;color:var(--brand)}
+.pedido-fecha{font-size:11px;color:var(--mid)}
+.pedido-cliente{font-size:13px;color:var(--dark);margin-bottom:4px}
+.pedido-total{font-size:14px;font-weight:700;color:var(--dark)}
+.pedido-items{font-size:12px;color:var(--mid);margin-top:4px;line-height:1.6}
+.no-pedidos{text-align:center;padding:24px;color:#bbb;font-size:13px}
+
+/* ── TABS ── */
+.nav-tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:18px}
+.nav-tab{flex:1;padding:12px 8px;text-align:center;font-size:13px;font-weight:600;
+  color:var(--mid);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:.15s}
+.nav-tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+
+/* ── LOADER ── */
+.loader{text-align:center;padding:32px;color:var(--mid);font-size:14px}
+.spinner{display:inline-block;width:28px;height:28px;border:3px solid var(--border);
+  border-top-color:var(--brand);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--dark);color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;
+  font-weight:600;z-index:999;transition:transform .3s;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOGIN ═══ -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">🍲</div>
+    <div class="login-title">La Cazuela</div>
+    <div class="login-sub">Panel del Administrador</div>
+    <input class="login-input" id="l-user" type="text" placeholder="Usuario" autocomplete="username"/>
+    <input class="login-input" id="l-pass" type="password" placeholder="Contraseña" autocomplete="current-password"
+      onkeydown="if(event.key==='Enter')doLogin()"/>
+    <button class="login-btn" onclick="doLogin()">Ingresar →</button>
+    <div class="login-err" id="login-err">Usuario o contraseña incorrectos.</div>
+  </div>
+</div>
+
+<!-- ═══ APP ═══ -->
+<div id="app-screen">
+  <div class="topbar">
+    <div class="topbar-title">🍲 Admin — La Cazuela</div>
+    <div class="topbar-right">
+      <span class="topbar-badge" id="fb-status">● Conectando...</span>
+      <button class="btn-logout" onclick="doLogout()">Salir</button>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- TABS -->
+    <div class="nav-tabs">
+      <div class="nav-tab active" onclick="showTab('menu')">🍽️ Menú</div>
+      <div class="nav-tab" onclick="showTab('pedidos')">📋 Pedidos</div>
+      <div class="nav-tab" onclick="showTab('config')">⚙️ Config</div>
+    </div>
+
+    <!-- ── TAB MENÚ ── -->
+    <div id="tab-menu">
+      <!-- Estado restaurante -->
+      <div class="status-card">
+        <div class="status-row">
+          <div>
+            <div class="status-label">
+              <span class="status-dot" id="rest-dot"></span>
+              Estado del restaurante
+            </div>
+            <div class="status-sub" id="rest-sub">El menú es visible para los clientes</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="sw-restaurante" onchange="toggleRestaurante(this.checked)"/>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div id="menu-admin-wrap">
+        <div class="loader" id="menu-admin-loader"><div class="spinner"></div></div>
+        <div id="menu-admin-content"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB PEDIDOS ── -->
+    <div id="tab-pedidos" style="display:none">
+      <div class="loader" id="pedidos-loader"><div class="spinner"></div></div>
+      <div id="pedidos-list"></div>
+    </div>
+
+    <!-- ── TAB CONFIG ── -->
+    <div id="tab-config" style="display:none">
+      <div class="config-card">
+        <div class="config-title">Información del Restaurante</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-lbl">Teléfono WhatsApp</label>
+            <input class="form-input" id="c-tel" placeholder="956050000"/>
+          </div>
+          <div class="form-group">
+            <label class="form-lbl">Número Yape/Plin</label>
+            <input class="form-input" id="c-yape" placeholder="956 050 000"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-lbl">Titular Yape</label>
+            <input class="form-input" id="c-tit" placeholder="La Cazuela"/>
+          </div>
+          <div class="form-group">
+            <label class="form-lbl">Horario (mostrar en web)</label>
+            <input class="form-input" id="c-horario" placeholder="Lun–Dom 8am–4pm"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-lbl">URL Logo (opcional)</label>
+          <input class="form-input" id="c-logo" placeholder="https://..."/>
+        </div>
+        <button class="btn-save-config" onclick="saveConfig()">💾 Guardar cambios</button>
+      </div>
+
+      <div class="config-card">
+        <div class="config-title">Cambiar Contraseña Admin</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-lbl">Nueva contraseña</label>
+            <input class="form-input" id="c-pass1" type="password" placeholder="Nueva contraseña"/>
+          </div>
+          <div class="form-group">
+            <label class="form-lbl">Confirmar</label>
+            <input class="form-input" id="c-pass2" type="password" placeholder="Repetir contraseña"/>
+          </div>
+        </div>
+        <button class="btn-save-config" onclick="changePass()">🔒 Cambiar contraseña</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════ JAVASCRIPT ═══════════════ -->
+<script>
+// ══════════════════════════════════════════════
+// CREDENCIALES LOCALES (respaldo)
+// El admin puede cambiar la contraseña desde Config
+// ══════════════════════════════════════════════
+const ADMIN_DEFAULT = { user:'admin', pass:'cazuela2024' };
+
+// ══════════════════════════════════════════════
+// MENÚ BASE (mismo que index.html)
+// ══════════════════════════════════════════════
+const MENU_BASE = {
+  "🥗 Entradas": [
+    { id:"e1", name:"Shambar",            price:12, stock:20, active:true,  imageUrl:"" },
+    { id:"e2", name:"Ceviche",            price:22, stock:15, active:true,  imageUrl:"" },
+    { id:"e3", name:"Papa a la huancaína",price:12, stock:20, active:true,  imageUrl:"" },
+    { id:"e4", name:"Ocopa",              price:12, stock:10, active:false, imageUrl:"" },
+    { id:"e5", name:"Causa Limeña",       price:14, stock:12, active:true,  imageUrl:"" },
+  ],
+  "🍽️ Platos de fondo": [
+    { id:"f1", name:"Ají de gallina",               price:28, stock:10, active:true,  imageUrl:"" },
+    { id:"f2", name:"Ensalada Rusa con Pollo Frito", price:25, stock:8,  active:true,  imageUrl:"" },
+    { id:"f3", name:"Lomo saltado",                  price:32, stock:6,  active:true,  imageUrl:"" },
+    { id:"f4", name:"Arroz con Pollo",               price:24, stock:15, active:true,  imageUrl:"" },
+    { id:"f5", name:"Escabeche de Pollo",            price:26, stock:8,  active:true,  imageUrl:"" },
+    { id:"f6", name:"Ceviche de Pollo",              price:22, stock:10, active:false, imageUrl:"" },
+    { id:"f7", name:"Pure con Pollo Asado",          price:24, stock:7,  active:true,  imageUrl:"" },
+    { id:"f8", name:"Seco de res con frijoles",      price:30, stock:5,  active:true,  imageUrl:"" },
+  ],
+  "🥤 Bebidas": [
+    { id:"b1", name:"Agua Cielo Sin Gas 625ml", price:3,   stock:50, active:true,  imageUrl:"" },
+    { id:"b2", name:"Gaseosa Coca-Cola 600ml",  price:5.9, stock:40, active:true,  imageUrl:"" },
+    { id:"b3", name:"Gaseosa Inca Kola 600ml",  price:5.9, stock:40, active:true,  imageUrl:"" },
+    { id:"b4", name:"Chicha morada",            price:8,   stock:20, active:true,  imageUrl:"" },
+    { id:"b5", name:"Refresco del Día",         price:2,   stock:15, active:false, imageUrl:"" },
+    { id:"b6", name:"Limonada",                 price:7,   stock:20, active:true,  imageUrl:"" },
+  ],
+  "🍮 Postres": [
+    { id:"p1", name:"Arroz con leche",  price:8, stock:15, active:true, imageUrl:"" },
+    { id:"p2", name:"Mazamorra morada", price:7, stock:12, active:true, imageUrl:"" },
+    { id:"p3", name:"Flan de vainilla", price:9, stock:8,  active:true, imageUrl:"" },
+  ],
+};
+
+// ══════════════════════════════════════════════
+// LOGIN
+// ══════════════════════════════════════════════
+let loggedIn = false;
+
+function doLogin(){
+  const u = document.getElementById('l-user').value.trim();
+  const p = document.getElementById('l-pass').value;
+  // Credenciales guardadas localmente
+  const savedCreds = JSON.parse(localStorage.getItem('cazuela_admin_creds')||'null') || ADMIN_DEFAULT;
+  if(u === savedCreds.user && p === savedCreds.pass){
+    loggedIn = true;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display   = 'block';
+    initAdmin();
+  } else {
+    document.getElementById('login-err').classList.add('show');
+  }
+}
+
+function doLogout(){
+  loggedIn = false;
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app-screen').style.display   = 'none';
+  document.getElementById('l-pass').value = '';
+}
+
+// ══════════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════════
+function showTab(tab){
+  ['menu','pedidos','config'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t===tab?'block':'none';
+  });
+  document.querySelectorAll('.nav-tab').forEach((el,i) => {
+    el.classList.toggle('active', ['menu','pedidos','config'][i]===tab);
+  });
+  if(tab==='pedidos') loadPedidos();
+  if(tab==='config')  loadConfigForm();
+}
+
+// ══════════════════════════════════════════════
+// INIT ADMIN
+// ══════════════════════════════════════════════
+function initAdmin(){
+  if(window._firebaseReady) setupFirebase();
+  else document.addEventListener('firebaseReady', setupFirebase);
+}
+
+function setupFirebase(){
+  const db = window._db; const ref = window._ref; const onValue = window._onValue;
+  document.getElementById('fb-status').textContent = '● En línea';
+  document.getElementById('fb-status').style.color = '#90EE90';
+
+  // Leer estado restaurante
+  onValue(ref(db,'config/abierto'), (snap) => {
+    const open = snap.exists() ? snap.val() : true;
+    document.getElementById('sw-restaurante').checked = open;
+    updateStatusDot(open);
+  });
+
+  // Leer menú y renderizar
+  onValue(ref(db,'menu'), (snap) => {
+    const fbData = snap.exists() ? snap.val() : {};
+    renderMenuAdmin(fbData);
+  });
+}
+
+function updateStatusDot(open){
+  const dot = document.getElementById('rest-dot');
+  const sub = document.getElementById('rest-sub');
+  dot.className = 'status-dot ' + (open?'open':'closed');
+  sub.textContent = open
+    ? '✅ Abierto — El menú es visible para los clientes'
+    : '🔴 Cerrado — El menú está oculto para los clientes';
+}
+
+// ══════════════════════════════════════════════
+// TOGGLE RESTAURANTE
+// ══════════════════════════════════════════════
+async function toggleRestaurante(open){
+  updateStatusDot(open);
+  if(window._firebaseReady){
+    await window._set(window._ref(window._db,'config/abierto'), open);
+    showToast(open ? '✅ Restaurante abierto' : '🔴 Restaurante cerrado');
+  }
+}
+
+// ══════════════════════════════════════════════
+// RENDER MENÚ ADMIN
+// ══════════════════════════════════════════════
+function renderMenuAdmin(fbData){
+  document.getElementById('menu-admin-loader').style.display = 'none';
+  const wrap = document.getElementById('menu-admin-content');
+  wrap.innerHTML = '';
+
+  Object.keys(MENU_BASE).forEach(cat => {
+    const hdr = document.createElement('div');
+    hdr.className = 'section-hdr';
+    hdr.textContent = cat;
+    wrap.appendChild(hdr);
+
+    MENU_BASE[cat].forEach(baseItem => {
+      const fb = fbData[baseItem.id] || {};
+      const active   = fb.active   !== undefined ? fb.active   : baseItem.active;
+      const stock    = fb.stock    !== undefined ? fb.stock    : baseItem.stock;
+      const imageUrl = fb.imageUrl !== undefined ? fb.imageUrl : baseItem.imageUrl;
+      const price    = fb.price    !== undefined ? fb.price    : baseItem.price;
+
+      const card = document.createElement('div');
+      card.className = 'item-card' + (active&&stock>0?'':' off');
+      card.id = 'card-'+baseItem.id;
+
+      const imgHtml = imageUrl
+        ? `<div class="item-thumb"><img src="${imageUrl}" alt="" onerror="this.parentElement.innerHTML='🍽️'"/></div>`
+        : `<div class="item-thumb">🍽️</div>`;
+
+      card.innerHTML = `
+        <div class="item-row">
+          ${imgHtml}
+          <div class="item-text">
+            <div class="item-name">${baseItem.name}</div>
+            <div class="item-price">S/ ${price.toFixed(2)}</div>
+          </div>
+          <div class="item-controls">
+            <div class="stock-group">
+              <input class="stock-input" id="stock-${baseItem.id}" type="number"
+                min="0" max="999" value="${stock}"
+                onchange="saveStock('${baseItem.id}', this.value, ${active})"/>
+              <div class="stock-lbl">Stock</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="sw-${baseItem.id}" ${active&&stock>0?'checked':''}
+                onchange="toggleItem('${baseItem.id}', this.checked)"/>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="img-url-row" id="img-row-${baseItem.id}">
+          <input class="img-url-input" id="img-url-${baseItem.id}"
+            placeholder="https://... (URL de imagen del plato)"
+            value="${imageUrl}"/>
+          <button class="btn-sm btn-apply" onclick="saveImage('${baseItem.id}')">✔</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+          <button class="btn-sm btn-img-toggle"
+            onclick="toggleImgRow('${baseItem.id}')">🖼 Cambiar imagen</button>
+          <span class="save-indicator" id="saved-${baseItem.id}">✓ Guardado</span>
+        </div>`;
+      wrap.appendChild(card);
+    });
+  });
+}
+
+function toggleImgRow(id){
+  const row = document.getElementById('img-row-'+id);
+  row.classList.toggle('show');
+}
+
+// ══════════════════════════════════════════════
+// GUARDAR CAMBIOS EN FIREBASE
+// ══════════════════════════════════════════════
+async function saveStock(id, rawVal, currentActive){
+  const stock = Math.max(0, parseInt(rawVal)||0);
+  const active = stock > 0 ? currentActive : false;
+  // Actualizar switch si stock llega a 0
+  const sw = document.getElementById('sw-'+id);
+  if(sw) sw.checked = active;
+  updateCardStyle(id, active, stock);
+  await pushItemData(id, { stock, active });
+}
+
+async function toggleItem(id, active){
+  const stockEl = document.getElementById('stock-'+id);
+  const stock   = stockEl ? parseInt(stockEl.value)||0 : 0;
+  if(active && stock === 0){
+    showToast('⚠️ Stock en 0 — sube el stock primero');
+    document.getElementById('sw-'+id).checked = false;
+    return;
+  }
+  updateCardStyle(id, active, stock);
+  await pushItemData(id, { active, stock });
+}
+
+async function saveImage(id){
+  const url = document.getElementById('img-url-'+id).value.trim();
+  // Actualizar thumbnail
+  const thumb = document.querySelector(`#card-${id} .item-thumb`);
+  if(thumb){
+    thumb.innerHTML = url ? `<img src="${url}" alt="" onerror="this.parentElement.innerHTML='🍽️'"/>` : '🍽️';
+  }
+  await pushItemData(id, { imageUrl: url });
+  document.getElementById('img-row-'+id).classList.remove('show');
+}
+
+async function pushItemData(id, data){
+  if(!window._firebaseReady){ showToast('⚠️ Sin Firebase'); return; }
+  const db = window._db; const ref = window._ref; const get = window._get; const set = window._set;
+  try{
+    const snap = await get(ref(db,'menu/'+id));
+    const cur  = snap.exists() ? snap.val() : {};
+    await set(ref(db,'menu/'+id), {...cur, ...data});
+    flashSaved(id);
+  } catch(e){ showToast('❌ Error: '+e.message); }
+}
+
+function updateCardStyle(id, active, stock){
+  const card = document.getElementById('card-'+id);
+  if(!card) return;
+  card.className = 'item-card' + (active&&stock>0?'':' off');
+}
+
+function flashSaved(id){
+  const el = document.getElementById('saved-'+id);
+  if(!el) return;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ══════════════════════════════════════════════
+// PEDIDOS
+// ══════════════════════════════════════════════
+function loadPedidos(){
+  if(!window._firebaseReady){ document.getElementById('pedidos-loader').innerHTML='<p style="color:var(--mid);font-size:13px">Conectando...</p>'; return; }
+  const db=window._db; const ref=window._ref; const onValue=window._onValue;
+  document.getElementById('pedidos-loader').style.display='block';
+  onValue(ref(db,'pedidos'), (snap) => {
+    document.getElementById('pedidos-loader').style.display='none';
+    const list = document.getElementById('pedidos-list');
+    list.innerHTML='';
+    if(!snap.exists()){ list.innerHTML='<div class="no-pedidos">📋 No hay pedidos registrados aún.</div>'; return; }
+    const pedidos = Object.values(snap.val()).reverse();
+    pedidos.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'pedido-card';
+      const itemsTxt = (p.items||[]).map(i=>`${i.qty}x ${i.name}`).join(', ');
+      card.innerHTML = `
+        <div class="pedido-header">
+          <span class="pedido-num">#${p.num}</span>
+          <span class="pedido-fecha">${p.fecha} ${p.hora}</span>
+        </div>
+        <div class="pedido-cliente">👤 ${p.nombre} · 📞 ${p.cel}</div>
+        <div class="pedido-cliente">📍 ${p.dir}${p.ref?' ('+p.ref+')':''}</div>
+        <div class="pedido-items">${itemsTxt}</div>
+        <div class="pedido-total">💰 S/ ${Number(p.total).toFixed(2)} — ${p.pago==='yape'?'Yape/Plin':'Efectivo'}</div>`;
+      list.appendChild(card);
+    });
+  });
+}
+
+// ══════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════
+function loadConfigForm(){
+  if(!window._firebaseReady) return;
+  const db=window._db; const ref=window._ref; const get=window._get;
+  get(ref(db,'config/restaurante')).then(snap => {
+    if(snap.exists()){
+      const d = snap.val();
+      if(d.telefono) document.getElementById('c-tel').value     = d.telefono;
+      if(d.yapeNum)  document.getElementById('c-yape').value    = d.yapeNum;
+      if(d.yapeTit)  document.getElementById('c-tit').value     = d.yapeTit;
+      if(d.horario)  document.getElementById('c-horario').value = d.horario;
+      if(d.logoUrl)  document.getElementById('c-logo').value    = d.logoUrl;
+    }
+  }).catch(()=>{});
+}
+
+async function saveConfig(){
+  if(!window._firebaseReady){ showToast('⚠️ Sin Firebase'); return; }
+  const data = {
+    telefono: document.getElementById('c-tel').value.trim(),
+    yapeNum:  document.getElementById('c-yape').value.trim(),
+    yapeTit:  document.getElementById('c-tit').value.trim(),
+    horario:  document.getElementById('c-horario').value.trim(),
+    logoUrl:  document.getElementById('c-logo').value.trim(),
+  };
+  await window._set(window._ref(window._db,'config/restaurante'), data);
+  showToast('✅ Configuración guardada');
+}
+
+function changePass(){
+  const p1 = document.getElementById('c-pass1').value;
+  const p2 = document.getElementById('c-pass2').value;
+  if(!p1){ showToast('⚠️ Escribe la nueva contraseña'); return; }
+  if(p1 !== p2){ showToast('❌ Las contraseñas no coinciden'); return; }
+  const cur = JSON.parse(localStorage.getItem('cazuela_admin_creds')||'null') || {user:'admin',pass:'cazuela2024'};
+  localStorage.setItem('cazuela_admin_creds', JSON.stringify({...cur, pass:p1}));
+  document.getElementById('c-pass1').value = '';
+  document.getElementById('c-pass2').value = '';
+  showToast('🔒 Contraseña actualizada');
+}
+
+// ══════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Enter en login
+document.getElementById('l-user').addEventListener('keydown', e => {
+  if(e.key==='Enter') document.getElementById('l-pass').focus();
+});
+</script>
+</body>
+</html>
